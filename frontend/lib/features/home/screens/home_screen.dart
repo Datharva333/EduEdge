@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../lesson/models/lesson.dart';
 import '../../lesson/providers/lesson_provider.dart';
 import '../../../services/local_ai_service.dart';
+import '../../../services/local_storage_service.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -17,15 +19,64 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   String _selectedSubject = 'All';
 
+  /// Saved quiz results per lesson id, shown on the lesson cards.
+  Map<String, Map<String, dynamic>> _progress = {};
+
   @override
   void initState() {
     super.initState();
 
     _checkLocalModel();
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<LessonProvider>().loadLessons();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await context.read<LessonProvider>().loadLessons();
+      await _loadProgress();
     });
+  }
+
+  /// Re-read after returning from any screen, since a quiz may have been
+  /// finished there.
+  Future<void> _loadProgress() async {
+    final ids = context.read<LessonProvider>().lessons.map((l) => l.id);
+    final progress = await LocalStorageService.getAllProgress(ids.toList());
+    if (mounted) setState(() => _progress = progress);
+  }
+
+  void _showThemePicker(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        // Watching here makes the check mark move as soon as a theme is
+        // tapped; the whole app recolors behind the sheet at the same time.
+        final controller = sheetContext.watch<ThemeController>();
+
+        return SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: AppTheme.options.map((option) {
+              final c = option.colors;
+
+              return ListTile(
+                leading: option.key == 'system'
+                    ? const Icon(Icons.brightness_auto, size: 28)
+                    : _ThemeSwatch(colors: c),
+                title: Text(option.name),
+                trailing: controller.key == option.key
+                    ? const Icon(Icons.check_circle, color: Colors.green)
+                    : null,
+                onTap: () => controller.select(option.key),
+              );
+            }).toList(),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _open(String location) async {
+    await context.push(location);
+    await _loadProgress();
   }
 
   Future<void> _checkLocalModel() async {
@@ -59,8 +110,13 @@ class _HomeScreenState extends State<HomeScreen> {
         title: Text('Hi, $user 👋'),
         actions: [
           IconButton(
+            icon: const Icon(Icons.palette_outlined),
+            tooltip: 'Theme',
+            onPressed: () => _showThemePicker(context),
+          ),
+          IconButton(
             icon: const Icon(Icons.bar_chart_rounded),
-            onPressed: () => context.push('/progress'),
+            onPressed: () => _open('/progress'),
           ),
           IconButton(
             icon: const Icon(Icons.logout),
@@ -99,7 +155,7 @@ class _HomeScreenState extends State<HomeScreen> {
         padding: const EdgeInsets.all(24),
         children: [
           const SizedBox(height: 100),
-          Icon(Icons.cloud_off, size: 48, color: Colors.grey.shade500),
+          Icon(Icons.cloud_off, size: 48, color: AppColors.of(context).textMuted),
           const SizedBox(height: 16),
           Text(
             'Could not load lessons',
@@ -112,7 +168,7 @@ class _HomeScreenState extends State<HomeScreen> {
           Text(
             provider.errorMessage!,
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.grey.shade600),
+            style: TextStyle(color: AppColors.of(context).textSecondary),
           ),
           const SizedBox(height: 20),
           Center(
@@ -139,7 +195,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 icon: Icons.auto_awesome,
                 label: 'AI Hub',
                 color: scheme.primary,
-                onTap: () => context.push('/aihub'),
+                onTap: () => _open('/aihub'),
               ),
             ),
             const SizedBox(width: 12),
@@ -195,7 +251,7 @@ class _HomeScreenState extends State<HomeScreen> {
           '${filteredLessons.length} Lessons',
           style: Theme.of(context).textTheme.titleSmall?.copyWith(
             fontWeight: FontWeight.bold,
-            color: Colors.grey.shade600,
+            color: AppColors.of(context).textSecondary,
           ),
         ),
         const SizedBox(height: 8),
@@ -205,11 +261,15 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Text(
               'No lessons available for this subject.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey.shade600),
+              style: TextStyle(color: AppColors.of(context).textSecondary),
             ),
           )
         else
-          ...filteredLessons.map((lesson) => _LessonCard(lesson: lesson)),
+          ...filteredLessons.map((lesson) => _LessonCard(
+                lesson: lesson,
+                progress: _progress[lesson.id],
+                onTap: () => _open('/lesson/${lesson.id}'),
+              )),
       ],
     );
   }
@@ -235,13 +295,13 @@ class _SubjectChip extends StatelessWidget {
         margin: const EdgeInsets.only(right: 8),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? scheme.primary : Colors.grey.shade100,
+          color: selected ? scheme.primary : AppColors.of(context).borderSubtle,
           borderRadius: BorderRadius.circular(20),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: selected ? Colors.white : Colors.grey.shade700,
+            color: selected ? AppColors.of(context).onPrimary : AppColors.of(context).textSecondary,
             fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
             fontSize: 13,
           ),
@@ -293,11 +353,21 @@ class _ActionTile extends StatelessWidget {
 
 class _LessonCard extends StatelessWidget {
   final Lesson lesson;
+  final Map<String, dynamic>? progress;
+  final VoidCallback onTap;
 
-  const _LessonCard({required this.lesson});
+  const _LessonCard({
+    required this.lesson,
+    required this.progress,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final best = progress?['bestScore'];
+    final total = progress?['total'];
+    final done = progress?['completed'] == true;
+
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: ListTile(
@@ -309,9 +379,60 @@ class _LessonCard extends StatelessWidget {
           lesson.title,
           style: const TextStyle(fontWeight: FontWeight.w600),
         ),
-        subtitle: Text(lesson.subject),
-        trailing: const Icon(Icons.arrow_forward_ios, size: 14),
-        onTap: () => context.push('/lesson/${lesson.id}'),
+        subtitle: Text(
+          done && best != null && total != null
+              ? '${lesson.subject} · Quiz best: $best/$total'
+              : lesson.subject,
+        ),
+        trailing: done
+            ? const Icon(Icons.check_circle, color: Colors.green)
+            : const Icon(Icons.arrow_forward_ios, size: 14),
+        onTap: onTap,
+      ),
+    );
+  }
+}
+
+/// Small preview of a theme: background with a surface card and the
+/// accent color.
+class _ThemeSwatch extends StatelessWidget {
+  final AppColors colors;
+
+  const _ThemeSwatch({required this.colors});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 44,
+      height: 32,
+      padding: const EdgeInsets.all(5),
+      decoration: BoxDecoration(
+        color: colors.background,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: colors.border),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Container(
+              decoration: BoxDecoration(
+                color: colors.surface,
+                borderRadius: BorderRadius.circular(3),
+              ),
+              alignment: Alignment.centerLeft,
+              padding: const EdgeInsets.only(left: 3),
+              child: Container(width: 8, height: 3, color: colors.textPrimary),
+            ),
+          ),
+          const SizedBox(width: 4),
+          Container(
+            width: 8,
+            decoration: BoxDecoration(
+              color: colors.primary,
+              borderRadius: BorderRadius.circular(3),
+            ),
+          ),
+        ],
       ),
     );
   }

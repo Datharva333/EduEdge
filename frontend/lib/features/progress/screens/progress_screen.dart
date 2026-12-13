@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_theme.dart';
 import 'package:provider/provider.dart';
 
 import '../../auth/providers/auth_provider.dart';
@@ -127,7 +128,7 @@ class ProgressScreen extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: scheme.surface,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.grey.shade200),
+                      border: Border.all(color: AppColors.of(context).border),
                     ),
                     child: Row(
                       children: [
@@ -151,7 +152,7 @@ class ProgressScreen extends StatelessWidget {
                                     ? '${lesson.subject} · Best: $bestScore/$total'
                                     : lesson.subject,
                                 style: TextStyle(
-                                  color: Colors.grey.shade600,
+                                  color: AppColors.of(context).textSecondary,
                                   fontSize: 12,
                                 ),
                               ),
@@ -164,7 +165,7 @@ class ProgressScreen extends StatelessWidget {
                               : Icons.check_circle_outline,
                           color: completed
                               ? Colors.green
-                              : Colors.grey.shade400,
+                              : AppColors.of(context).textMuted,
                         ),
                       ],
                     ),
@@ -213,7 +214,7 @@ class _StatCard extends StatelessWidget {
           ),
           Text(
             label,
-            style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+            style: TextStyle(fontSize: 11, color: AppColors.of(context).textSecondary),
           ),
         ],
       ),

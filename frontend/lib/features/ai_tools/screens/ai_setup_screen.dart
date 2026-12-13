@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_theme.dart';
 
 import '../../../services/local_ai_service.dart';
 
@@ -46,14 +49,21 @@ class _AiSetupScreenState extends State<AiSetupScreen> {
       setState(() {
         _message = path == null
             ? null
-            : 'AI model installed. It will load the first time you use an '
-                  'AI feature.';
+            : 'AI model installed. You can now delete the original file to '
+                  'free up space. The AI loads the first time you use it.';
       });
     } catch (error) {
       if (!mounted) return;
 
+      // errno 28 = ENOSPC: the phone ran out of storage while copying.
+      final outOfSpace =
+          error is FileSystemException && error.osError?.errorCode == 28;
+
       setState(() {
-        _error = error.toString().replaceFirst('Exception: ', '');
+        _error = outOfSpace
+            ? 'Your phone ran out of storage while copying. Free up about '
+                  '1 GB (videos, photos or unused apps) and try again.'
+            : error.toString().replaceFirst('Exception: ', '');
       });
     } finally {
       if (mounted) {
@@ -94,14 +104,46 @@ class _AiSetupScreenState extends State<AiSetupScreen> {
               ),
               const SizedBox(height: 12),
               Text(
-                'EduEdge runs its AI tutor fully on this phone, without '
-                'internet. To do that it needs the AI model file '
-                '(Qwen3.5-0.8B-Q4_K_M.gguf, about 500 MB).\n\n'
-                'Copy the file onto this phone (for example into Downloads), '
-                'then tap the button below and choose it. EduEdge keeps its '
-                'own copy, so you can delete the original afterwards.',
+                'The AI tutor works fully on this phone, without internet. '
+                'It needs one file: Qwen3.5-0.8B-Q4_K_M.gguf (about 500 MB). '
+                'You only do this once.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.grey.shade700, height: 1.4),
+                style: TextStyle(color: AppColors.of(context).textSecondary, height: 1.4),
+              ),
+              const SizedBox(height: 20),
+              const _Step(
+                number: 1,
+                icon: Icons.share,
+                title: 'Get the file',
+                text:
+                    'Ask your teacher or a friend who has it. They can send it '
+                    'with Quick Share / Nearby Share, a USB cable from a '
+                    'computer, or an SD card. No internet is needed.',
+              ),
+              const _Step(
+                number: 2,
+                icon: Icons.sd_storage,
+                title: 'Make space',
+                text:
+                    'You need about 1 GB free while installing. If your phone '
+                    'is full, delete some videos or unused apps first.',
+              ),
+              const _Step(
+                number: 3,
+                icon: Icons.folder_open,
+                title: 'Choose the file',
+                text:
+                    'Tap the button below and pick the .gguf file, usually in '
+                    'Downloads. Keep EduEdge open while it copies.',
+              ),
+              const _Step(
+                number: 4,
+                icon: Icons.delete_outline,
+                title: 'Free up space',
+                text:
+                    'After "AI model installed" appears, EduEdge has its own '
+                    'copy. Delete the original file to get about 500 MB back, '
+                    'unless you want to share it with classmates.',
               ),
               if (status == AiModelStatus.error &&
                   LocalAiService.lastError != null) ...[
@@ -125,7 +167,7 @@ class _AiSetupScreenState extends State<AiSetupScreen> {
                 Text(
                   'Keep EduEdge open until this finishes.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                  style: TextStyle(color: AppColors.of(context).textSecondary, fontSize: 12),
                 ),
               ] else
                 SizedBox(
@@ -168,6 +210,63 @@ class _AiSetupScreenState extends State<AiSetupScreen> {
       case AiModelStatus.error:
         return 'AI model could not load';
     }
+  }
+}
+
+class _Step extends StatelessWidget {
+  final int number;
+  final IconData icon;
+  final String title;
+  final String text;
+
+  const _Step({
+    required this.number,
+    required this.icon,
+    required this.title,
+    required this.text,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          CircleAvatar(
+            radius: 20,
+            backgroundColor: scheme.primary.withValues(alpha: 0.08),
+            child: Icon(icon, color: scheme.primary),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '$number. $title',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  text,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: AppColors.of(context).textSecondary,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

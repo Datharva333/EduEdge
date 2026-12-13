@@ -38,6 +38,18 @@ class _ChatScreenState extends State<ChatScreen> {
   /// The answer so far while the AI is still writing it.
   String? _streamingText;
 
+  /// The last successful exchange, so follow-up questions ("explain
+  /// more", "say that in Hindi") have something to refer to.
+  String? _lastQuestion;
+  String? _lastAnswer;
+
+  /// Plain names for the answer styles (internal keys are unchanged).
+  static const Map<String, String> _styleLabels = {
+    'socratic': 'Detailed',
+    'feynman': 'Simple',
+    'concise': 'Short',
+  };
+
   @override
   void initState() {
     super.initState();
@@ -53,7 +65,9 @@ class _ChatScreenState extends State<ChatScreen> {
     _messages.add(
       ChatMessage(
         text:
-            'Hello. What concept from "${lesson['title']}" would you like to explore? We can break it down from first principles or develop an intuitive analogy.',
+            'Hello! Ask me anything about "${lesson['title']}".\n\n'
+            'You can ask in English, हिंदी or मराठी. I will answer in the '
+            'same language you ask in.',
         isUser: false,
         time: DateTime.now(),
         suggestions: [
@@ -99,6 +113,8 @@ class _ChatScreenState extends State<ChatScreen> {
         lessonText: lessonContent,
         question: text,
         style: _style,
+        previousQuestion: _lastQuestion,
+        previousAnswer: _lastAnswer,
         cancelToken: _cancelToken,
         onPartial: (partial) {
           if (!mounted) return;
@@ -110,6 +126,9 @@ class _ChatScreenState extends State<ChatScreen> {
       if (!mounted) {
         return;
       }
+
+      _lastQuestion = text;
+      _lastAnswer = reply;
 
       setState(() {
         _streamingText = null;
@@ -185,15 +204,15 @@ class _ChatScreenState extends State<ChatScreen> {
     );
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: AppColors.of(context).background,
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Socratic Tutor'),
+            const Text('Ask AI'),
             Text(
               lesson['title'],
-              style: const TextStyle(fontSize: 11, color: AppTheme.textMuted),
+              style: TextStyle(fontSize: 12, color: AppColors.of(context).textMuted),
             ),
           ],
         ),
@@ -214,16 +233,16 @@ class _ChatScreenState extends State<ChatScreen> {
                     ),
                     decoration: BoxDecoration(
                       color: selected
-                          ? AppTheme.textPrimary
-                          : AppTheme.borderSubtle,
+                          ? AppColors.of(context).primary
+                          : AppColors.of(context).borderSubtle,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
-                      s[0].toUpperCase() + s.substring(1),
+                      _styleLabels[s]!,
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 13,
                         fontWeight: FontWeight.w500,
-                        color: selected ? Colors.white : AppTheme.textSecondary,
+                        color: selected ? AppColors.of(context).onPrimary : AppColors.of(context).textSecondary,
                       ),
                     ),
                   ),
@@ -300,14 +319,14 @@ class _MessageItem extends StatelessWidget {
             ),
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: isUser ? AppTheme.textPrimary : AppTheme.surface,
+              color: isUser ? AppColors.of(context).primary : AppColors.of(context).surface,
               borderRadius: BorderRadius.only(
                 topLeft: const Radius.circular(14),
                 topRight: const Radius.circular(14),
                 bottomLeft: Radius.circular(isUser ? 14 : 4),
                 bottomRight: Radius.circular(isUser ? 4 : 14),
               ),
-              border: isUser ? null : Border.all(color: AppTheme.border),
+              border: isUser ? null : Border.all(color: AppColors.of(context).border),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -315,8 +334,8 @@ class _MessageItem extends StatelessWidget {
                 Text(
                   message.text,
                   style: TextStyle(
-                    fontSize: 13,
-                    color: isUser ? Colors.white : AppTheme.textPrimary,
+                    fontSize: 16,
+                    color: isUser ? AppColors.of(context).onPrimary : AppColors.of(context).textPrimary,
                     height: 1.5,
                   ),
                 ),
@@ -330,30 +349,30 @@ class _MessageItem extends StatelessWidget {
                         onTap: () {
                           Clipboard.setData(ClipboardData(text: message.text));
                         },
-                        child: const Row(
+                        child: Row(
                           children: [
                             Icon(
                               Icons.copy,
                               size: 12,
-                              color: AppTheme.textMuted,
+                              color: AppColors.of(context).textMuted,
                             ),
                             SizedBox(width: 4),
                             Text(
                               'Copy',
                               style: TextStyle(
                                 fontSize: 11,
-                                color: AppTheme.textMuted,
+                                color: AppColors.of(context).textMuted,
                               ),
                             ),
                           ],
                         ),
                       ),
                       const Spacer(),
-                      const Text(
+                      Text(
                         'AI Tutor',
                         style: TextStyle(
                           fontSize: 10,
-                          color: AppTheme.textMuted,
+                          color: AppColors.of(context).textMuted,
                         ),
                       ),
                     ],
@@ -377,15 +396,15 @@ class _MessageItem extends StatelessWidget {
                           vertical: 6,
                         ),
                         decoration: BoxDecoration(
-                          color: AppTheme.surface,
+                          color: AppColors.of(context).surface,
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: AppTheme.border),
+                          border: Border.all(color: AppColors.of(context).border),
                         ),
                         child: Text(
                           s,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: AppTheme.textSecondary,
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: AppColors.of(context).textSecondary,
                           ),
                         ),
                       ),
@@ -408,14 +427,14 @@ class _ThinkingBubble extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          color: AppTheme.surface,
+          color: AppColors.of(context).surface,
           borderRadius: const BorderRadius.only(
             topLeft: Radius.circular(14),
             topRight: Radius.circular(14),
             bottomRight: Radius.circular(14),
             bottomLeft: Radius.circular(4),
           ),
-          border: Border.all(color: AppTheme.border),
+          border: Border.all(color: AppColors.of(context).border),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -423,16 +442,16 @@ class _ThinkingBubble extends StatelessWidget {
             Container(
               width: 6,
               height: 6,
-              decoration: const BoxDecoration(
-                color: AppTheme.textPrimary,
+              decoration: BoxDecoration(
+                color: AppColors.of(context).textPrimary,
                 shape: BoxShape.circle,
               ),
             ),
             const SizedBox(width: 8),
-            const Flexible(
+            Flexible(
               child: AiBusyText(
                 'Thinking...',
-                style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                style: TextStyle(fontSize: 12, color: AppColors.of(context).textMuted),
               ),
             ),
           ],
@@ -459,25 +478,26 @@ class _InputBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-      decoration: const BoxDecoration(
-        color: AppTheme.surface,
-        border: Border(top: BorderSide(color: AppTheme.border)),
+      decoration: BoxDecoration(
+        color: AppColors.of(context).surface,
+        border: Border(top: BorderSide(color: AppColors.of(context).border)),
       ),
       child: SafeArea(
         top: false,
         child: Container(
           decoration: BoxDecoration(
-            color: AppTheme.surface,
+            color: AppColors.of(context).surface,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppTheme.border),
+            border: Border.all(color: AppColors.of(context).border),
           ),
           child: Row(
             children: [
               Expanded(
                 child: TextField(
                   controller: ctrl,
+                  style: const TextStyle(fontSize: 16),
                   decoration: InputDecoration(
-                    hintText: 'Ask in $style style...',
+                    hintText: 'Ask in English, हिंदी or मराठी...',
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
                     focusedBorder: InputBorder.none,
@@ -499,14 +519,14 @@ class _InputBar extends StatelessWidget {
                     height: 32,
                     decoration: BoxDecoration(
                       color: loading
-                          ? AppTheme.textMuted
-                          : AppTheme.textPrimary,
+                          ? AppColors.of(context).textMuted
+                          : AppColors.of(context).primary,
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.send,
                       size: 14,
-                      color: Colors.white,
+                      color: AppColors.of(context).onPrimary,
                     ),
                   ),
                 ),

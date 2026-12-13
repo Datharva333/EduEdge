@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../services/local_ai_service.dart';
 import '../../../services/local_storage_service.dart';
 import '../../../services/mock_service.dart';
@@ -68,16 +69,29 @@ class _QuizScreenState extends State<QuizScreen> {
     var useAi =
         lessonContent.isNotEmpty && await LocalAiService.isModelInstalled();
 
+    // The model gives the same answer to the same prompt and ignores the
+    // "don't repeat" list, so each slot gets a different part of the
+    // lesson to ask about.
+    final sections = _splitLesson(lessonContent, curated.length);
+
     for (var i = 0; i < curated.length; i++) {
       Map<String, dynamic>? aiQuestion;
 
       if (useAi) {
         try {
           aiQuestion = await LocalAiService.generateSingleQuestion(
-            lessonContent,
+            sections[i],
             avoidQuestions: usedQuestionTexts,
             cancelToken: _cancelToken,
           );
+
+          // Still the same question as an earlier slot: use curated.
+          if (aiQuestion != null &&
+              usedQuestionTexts.any(
+                (q) => _similar(q, aiQuestion!['q'] as String),
+              )) {
+            aiQuestion = null;
+          }
         } on AiCancelledException {
           return; // Student left the quiz.
         } catch (_) {
@@ -109,6 +123,40 @@ class _QuizScreenState extends State<QuizScreen> {
       _questions = questions;
       _loading = false;
     });
+  }
+
+  /// Splits the lesson into [parts] consecutive groups of sentences.
+  List<String> _splitLesson(String text, int parts) {
+    final sentences = text
+        .split(RegExp(r'(?<=[.!?])\s+'))
+        .where((s) => s.trim().isNotEmpty)
+        .toList();
+
+    if (sentences.length < parts * 2) {
+      return List.filled(parts, text);
+    }
+
+    final size = (sentences.length / parts).ceil();
+
+    return List.generate(parts, (i) {
+      final start = i * size;
+      final end = (start + size).clamp(0, sentences.length);
+      return start < end ? sentences.sublist(start, end).join(' ') : text;
+    });
+  }
+
+  /// True when two questions share most of their words.
+  bool _similar(String a, String b) {
+    Set<String> words(String s) => RegExp(
+      r'[a-z0-9²]+',
+    ).allMatches(s.toLowerCase()).map((m) => m.group(0)!).toSet();
+
+    final wa = words(a);
+    final wb = words(b);
+    if (wa.isEmpty || wb.isEmpty) return false;
+
+    final shared = wa.intersection(wb).length;
+    return shared / (wa.length < wb.length ? wa.length : wb.length) >= 0.7;
   }
 
   List<Map<String, dynamic>> _getMockQuestions(String lessonId) {
@@ -344,7 +392,7 @@ class _QuizScreenState extends State<QuizScreen> {
               'Question ${_current + 1} of ${_questions.length}',
               style: Theme.of(
                 context,
-              ).textTheme.labelMedium?.copyWith(color: Colors.grey),
+              ).textTheme.labelMedium?.copyWith(color: AppColors.of(context).textMuted),
             ),
             const SizedBox(height: 24),
             Text(
@@ -358,9 +406,9 @@ class _QuizScreenState extends State<QuizScreen> {
               Color? color;
               if (_answered) {
                 if (i == q['answer']) {
-                  color = Colors.green.shade50;
+                  color = Colors.green.withValues(alpha: 0.15);
                 } else if (i == _selected) {
-                  color = Colors.red.shade50;
+                  color = Colors.red.withValues(alpha: 0.15);
                 }
               }
               return GestureDetector(
@@ -376,7 +424,7 @@ class _QuizScreenState extends State<QuizScreen> {
                           ? Colors.green
                           : _answered && i == _selected
                           ? Colors.red
-                          : Colors.grey.shade300,
+                          : AppColors.of(context).border,
                       width: 1.5,
                     ),
                   ),

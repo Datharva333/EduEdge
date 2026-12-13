@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../../services/mock_service.dart';
 
 class MindMapScreen extends StatelessWidget {
@@ -82,7 +83,7 @@ class MindMapScreen extends StatelessWidget {
             ...nodes.asMap().entries.map((entry) {
               return Column(
                 children: [
-                  Container(width: 2, height: 16, color: Colors.grey.shade300),
+                  Container(width: 2, height: 16, color: AppColors.of(context).border),
                   Row(
                     children: [
                       Expanded(
@@ -93,7 +94,7 @@ class MindMapScreen extends StatelessWidget {
                       Container(
                         width: 40,
                         height: 2,
-                        color: Colors.grey.shade300,
+                        color: AppColors.of(context).border,
                       ),
                       Expanded(
                         child: entry.key % 2 != 0

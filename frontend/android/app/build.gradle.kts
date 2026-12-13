@@ -20,6 +20,17 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+        // llama_flutter_android only ships 64-bit ARM native libraries.
+        // Without this filter the APK also "supports" 32-bit phones, which
+        // install it and then crash on launch. With it, those phones are
+        // told the app isn't compatible instead.
+        // clear() first: the Flutter Gradle plugin has already added every
+        // ABI Flutter supports by the time this block runs.
+        ndk {
+            abiFilters.clear()
+            abiFilters += "arm64-v8a"
+        }
     }
 
     buildTypes {
@@ -27,6 +38,10 @@ android {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 }

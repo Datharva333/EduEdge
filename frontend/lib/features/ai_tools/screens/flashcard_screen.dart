@@ -115,16 +115,16 @@ class _FlashcardScreenState extends State<FlashcardScreen> {
 
     if (_done) {
       return Scaffold(
-        backgroundColor: AppTheme.background,
+        backgroundColor: AppColors.of(context).background,
         appBar: AppBar(title: const Text('Session Complete')),
         body: Center(
           child: Container(
             margin: const EdgeInsets.all(24),
             padding: const EdgeInsets.all(32),
             decoration: BoxDecoration(
-              color: AppTheme.surface,
+              color: AppColors.of(context).surface,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppTheme.border),
+              border: Border.all(color: AppColors.of(context).border),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -133,7 +133,7 @@ class _FlashcardScreenState extends State<FlashcardScreen> {
                   width: 48,
                   height: 48,
                   decoration: BoxDecoration(
-                    color: Colors.green.shade50,
+                    color: Colors.green.withValues(alpha: 0.15),
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(
@@ -149,9 +149,9 @@ class _FlashcardScreenState extends State<FlashcardScreen> {
                 const SizedBox(height: 8),
                 Text(
                   'Reviewed all ${cards.length} cards',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
-                    color: AppTheme.textMuted,
+                    color: AppColors.of(context).textMuted,
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -184,7 +184,7 @@ class _FlashcardScreenState extends State<FlashcardScreen> {
     final card = cards[_current];
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: AppColors.of(context).background,
       appBar: AppBar(title: Text('${lesson['subject']} Flashcards')),
       body: Padding(
         padding: const EdgeInsets.all(20),
@@ -196,16 +196,16 @@ class _FlashcardScreenState extends State<FlashcardScreen> {
               children: [
                 Text(
                   'Card ${_current + 1} of ${cards.length}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: AppTheme.textMuted,
+                    color: AppColors.of(context).textMuted,
                   ),
                 ),
                 Text(
                   card['topic'] ?? lesson['subject'],
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: AppTheme.textMuted,
+                    color: AppColors.of(context).textMuted,
                   ),
                 ),
               ],
@@ -213,8 +213,8 @@ class _FlashcardScreenState extends State<FlashcardScreen> {
             const SizedBox(height: 12),
             LinearProgressIndicator(
               value: (_current + 1) / cards.length,
-              backgroundColor: AppTheme.borderSubtle,
-              valueColor: const AlwaysStoppedAnimation(AppTheme.textPrimary),
+              backgroundColor: AppColors.of(context).borderSubtle,
+              valueColor: AlwaysStoppedAnimation(AppColors.of(context).primary),
               minHeight: 2,
             ),
             const SizedBox(height: 24),
@@ -230,12 +230,12 @@ class _FlashcardScreenState extends State<FlashcardScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(28),
                     decoration: BoxDecoration(
-                      color: AppTheme.surface,
+                      color: AppColors.of(context).surface,
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
                         color: _flipped
-                            ? AppTheme.textPrimary
-                            : AppTheme.border,
+                            ? AppColors.of(context).primary
+                            : AppColors.of(context).border,
                         width: _flipped ? 1.5 : 1,
                       ),
                     ),
@@ -247,14 +247,14 @@ class _FlashcardScreenState extends State<FlashcardScreen> {
                             Icon(
                               Icons.rotate_right,
                               size: 14,
-                              color: AppTheme.textMuted,
+                              color: AppColors.of(context).textMuted,
                             ),
                             const SizedBox(width: 4),
                             Text(
                               _flipped ? 'Answer' : 'Prompt',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
-                                color: AppTheme.textMuted,
+                                color: AppColors.of(context).textMuted,
                               ),
                             ),
                           ],
@@ -269,7 +269,7 @@ class _FlashcardScreenState extends State<FlashcardScreen> {
                                 fontWeight: _flipped
                                     ? FontWeight.w400
                                     : FontWeight.w500,
-                                color: AppTheme.textPrimary,
+                                color: AppColors.of(context).textPrimary,
                                 height: 1.5,
                               ),
                             ),
@@ -277,9 +277,9 @@ class _FlashcardScreenState extends State<FlashcardScreen> {
                         ),
                         Text(
                           _flipped ? 'Rate your recall below' : 'Tap to reveal',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
-                            color: AppTheme.textMuted,
+                            color: AppColors.of(context).textMuted,
                           ),
                         ),
                       ],
@@ -358,7 +358,7 @@ class _RatingButton extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(
-          color: filled ? AppTheme.textPrimary : AppTheme.borderSubtle,
+          color: filled ? AppColors.of(context).primary : AppColors.of(context).borderSubtle,
           borderRadius: BorderRadius.circular(8),
         ),
         child: Text(
@@ -367,7 +367,7 @@ class _RatingButton extends StatelessWidget {
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w500,
-            color: filled ? Colors.white : AppTheme.textPrimary,
+            color: filled ? AppColors.of(context).onPrimary : AppColors.of(context).textPrimary,
           ),
         ),
       ),

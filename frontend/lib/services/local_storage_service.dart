@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Thin wrapper around SharedPreferences for everything EduEdge needs to
@@ -14,6 +15,20 @@ class LocalStorageService {
   static const _keyProfileName = 'profileName';
   static const _keyProfileClass = 'profileClass';
   static const _keyLastOpenedLesson = 'lastOpenedLesson';
+  static const _keyTheme = 'theme';
+
+  // ---- Theme -----------------------------------------------------------
+
+  /// One of the keys in AppTheme.options, or null if never chosen.
+  static Future<String?> getThemeKey() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_keyTheme);
+  }
+
+  static Future<void> setThemeKey(String key) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyTheme, key);
+  }
 
   static String _lastScoreKey(String lessonId) => 'lastQuizScore:$lessonId';
   static String _bestScoreKey(String lessonId) => 'bestQuizScore:$lessonId';
@@ -89,6 +104,8 @@ class LocalStorageService {
     if (score > currentBest) {
       await prefs.setInt(_bestScoreKey(lessonId), score);
     }
+
+    debugPrint('QUIZ SAVED: lesson $lessonId, $score/$total');
   }
 
   /// Best score ever achieved for this lesson, or null if never attempted.
@@ -134,6 +151,12 @@ class LocalStorageService {
         'total': prefs.getInt(_totalKey(id)),
       };
     }
+
+    final done = result.entries.where((e) => e.value['completed'] == true);
+    debugPrint(
+      'PROGRESS READ: ${done.length} quizzes done '
+      '${done.map((e) => '${e.key}=${e.value['bestScore']}/${e.value['total']}').join(', ')}',
+    );
 
     return result;
   }

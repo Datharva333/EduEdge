@@ -99,7 +99,7 @@
 //                 child: FilledButton(
 //                   onPressed: _loading ? null : _login,
 //                   child: _loading
-//                       ? const CircularProgressIndicator(color: Colors.white)
+//                       ? CircularProgressIndicator(color: AppColors.of(context).onPrimary)
 //                       : const Text('Sign in'),
 //                 ),
 //               ),
@@ -122,6 +122,7 @@
 // }
 
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_theme.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
@@ -188,14 +189,14 @@ class _LoginScreenState extends State<LoginScreen> {
                 'Learn anywhere, even offline.',
                 style: Theme.of(
                   context,
-                ).textTheme.bodyLarge?.copyWith(color: Colors.grey.shade600),
+                ).textTheme.bodyLarge?.copyWith(color: AppColors.of(context).textSecondary),
               ),
               const SizedBox(height: 48),
               TextField(
                 controller: _nameCtrl,
                 textCapitalization: TextCapitalization.words,
                 decoration: const InputDecoration(
-                  labelText: 'Your name',
+                  labelText: 'Your name (optional)',
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -238,7 +239,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: FilledButton(
                   onPressed: _loading ? null : _continue,
                   child: _loading
-                      ? const CircularProgressIndicator(color: Colors.white)
+                      ? CircularProgressIndicator(color: AppColors.of(context).onPrimary)
                       : const Text('Continue'),
                 ),
               ),
@@ -275,7 +276,7 @@ class _ClassOption extends StatelessWidget {
           color: selected ? scheme.primaryContainer : scheme.surface,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: selected ? scheme.primary : Colors.grey.shade300,
+            color: selected ? scheme.primary : AppColors.of(context).border,
             width: selected ? 2 : 1,
           ),
         ),
@@ -284,7 +285,7 @@ class _ClassOption extends StatelessWidget {
           label,
           style: TextStyle(
             fontWeight: FontWeight.w600,
-            color: selected ? scheme.onPrimaryContainer : Colors.grey.shade700,
+            color: selected ? scheme.onPrimaryContainer : AppColors.of(context).textSecondary,
           ),
         ),
       ),

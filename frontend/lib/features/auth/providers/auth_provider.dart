@@ -111,13 +111,9 @@ class AuthProvider extends ChangeNotifier {
   /// in". Called once from the onboarding screen. Returns false only if
   /// the input is invalid — there is nothing to fail over the network.
   Future<bool> setupProfile(String name, String studentClass) async {
-    final trimmedName = name.trim();
-
-    if (trimmedName.isEmpty) {
-      _error = 'Please enter your name';
-      notifyListeners();
-      return false;
-    }
+    // Name is optional: students shouldn't be stopped from learning by a
+    // form field.
+    final trimmedName = name.trim().isEmpty ? 'Student' : name.trim();
 
     if (studentClass.isEmpty) {
       _error = 'Please select your class';

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_theme.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -348,7 +349,7 @@ $lessonText
         width: double.infinity,
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: Colors.red.shade50,
+          color: Colors.red.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: Colors.red.shade200),
         ),
@@ -446,7 +447,7 @@ class _GeneratingSummary extends StatelessWidget {
                   ? 'Generating summary...'
                   : 'Summarizing ${lesson!.title}...',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey.shade600),
+              style: TextStyle(color: AppColors.of(context).textSecondary),
             ),
           ],
         ),
@@ -472,7 +473,7 @@ class _SummaryError extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.red.shade50,
+        color: Colors.red.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: Colors.red.shade200),
       ),
@@ -497,7 +498,7 @@ class _SummaryError extends StatelessWidget {
             Text(
               'Failed after '
               '${responseTime!.toStringAsFixed(1)}s',
-              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+              style: TextStyle(fontSize: 12, color: AppColors.of(context).textSecondary),
             ),
           ],
 
@@ -551,7 +552,7 @@ class _SummaryCard extends StatelessWidget {
             if (responseTime != null)
               Text(
                 '${responseTime!.toStringAsFixed(1)}s',
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+                style: TextStyle(fontSize: 12, color: AppColors.of(context).textMuted),
               ),
 
             const SizedBox(width: 8),
@@ -636,7 +637,7 @@ class _HubButton extends StatelessWidget {
                   ),
                 )
               else
-                Icon(icon, color: enabled ? color : Colors.grey, size: 18),
+                Icon(icon, color: enabled ? color : AppColors.of(context).textMuted, size: 18),
 
               const SizedBox(width: 6),
 
@@ -645,7 +646,7 @@ class _HubButton extends StatelessWidget {
                   label,
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
-                    color: enabled ? color : Colors.grey,
+                    color: enabled ? color : AppColors.of(context).textMuted,
                     fontSize: 12,
                   ),
                   overflow: TextOverflow.ellipsis,

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/network/api_exception.dart';
 import '../../../services/local_storage_service.dart';
 import '../models/lesson.dart';
 import '../providers/lesson_provider.dart';
@@ -21,6 +20,8 @@ class _LessonScreenState extends State<LessonScreen> {
   bool _loading = true;
   String? _errorMessage;
   bool _initialized = false;
+  int? _bestScore;
+  int? _bestTotal;
 
   @override
   void didChangeDependencies() {
@@ -28,6 +29,17 @@ class _LessonScreenState extends State<LessonScreen> {
     if (_initialized) return;
     _initialized = true;
     _loadLesson();
+    _loadScore();
+  }
+
+  Future<void> _loadScore() async {
+    final best = await LocalStorageService.getBestScore(widget.lessonId);
+    final total = await LocalStorageService.getLastQuizTotal(widget.lessonId);
+    if (!mounted) return;
+    setState(() {
+      _bestScore = best;
+      _bestTotal = total;
+    });
   }
 
   Future<void> _loadLesson() async {
@@ -57,10 +69,10 @@ class _LessonScreenState extends State<LessonScreen> {
         _loading = false;
       });
       LocalStorageService.setLastOpenedLesson(widget.lessonId);
-    } on ApiException catch (error) {
+    } catch (_) {
       if (!mounted) return;
       setState(() {
-        _errorMessage = error.message;
+        _errorMessage = 'This lesson could not be found on this phone.';
         _loading = false;
       });
     }
@@ -144,9 +156,14 @@ class _LessonScreenState extends State<LessonScreen> {
             ),
             _ToolCard(
               icon: Icons.quiz,
-              label: 'Quiz',
+              label: _bestScore == null
+                  ? 'Quiz'
+                  : 'Quiz · Best $_bestScore/$_bestTotal',
               color: Colors.teal,
-              onTap: () => context.push('/quiz/${lesson.id}'),
+              onTap: () async {
+                await context.push('/quiz/${lesson.id}');
+                _loadScore();
+              },
             ),
             _ToolCard(
               icon: Icons.account_tree,

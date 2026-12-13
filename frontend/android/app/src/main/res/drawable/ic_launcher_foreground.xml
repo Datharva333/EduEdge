@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- EduEdge launcher icon: an open book with a spark above it (learning
+     + on-device AI). Drawn inside the 66dp safe zone of the 108dp canvas. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- left page -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M32,50 C39,46 46,46 53,50 L53,78 C46,74 39,74 32,78 Z" />
+    <!-- right page -->
+    <path
+        android:fillColor="#E0E7FF"
+        android:pathData="M55,50 C62,46 69,46 76,50 L76,78 C69,74 62,74 55,78 Z" />
+    <!-- spark -->
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M54,27 L56.6,33.4 L63,36 L56.6,38.6 L54,45 L51.4,38.6 L45,36 L51.4,33.4 Z" />
+</vector>

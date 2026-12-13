@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../services/local_ai_service.dart';
 import '../../../services/local_storage_service.dart';
 import '../../../services/mock_service.dart';
+import '../widgets/ai_status_banner.dart';
 
 class QuizScreen extends StatefulWidget {
   final String lessonId;
@@ -19,11 +20,20 @@ class _QuizScreenState extends State<QuizScreen> {
   int? _selected;
   bool _answered = false;
   bool _done = false;
+  final AiCancelToken _cancelToken = AiCancelToken();
 
   @override
   void initState() {
     super.initState();
     _loadQuiz();
+  }
+
+  @override
+  void dispose() {
+    // Stop generating questions nobody will see, so the AI is free for
+    // whatever screen the student opens next.
+    _cancelToken.cancel();
+    super.dispose();
   }
 
   Future<void> _loadQuiz() async {
@@ -53,17 +63,28 @@ class _QuizScreenState extends State<QuizScreen> {
     // 0.8B model for a whole quiz in one generation, which is unreliable.
     // A wrong AI answer key is worse than a static fallback question, so
     // any doubt falls back.
+    // Without an installed model, go straight to the curated questions
+    // instead of waiting on three AI calls that are certain to fail.
+    var useAi =
+        lessonContent.isNotEmpty && await LocalAiService.isModelInstalled();
+
     for (var i = 0; i < curated.length; i++) {
       Map<String, dynamic>? aiQuestion;
 
-      if (lessonContent.isNotEmpty) {
+      if (useAi) {
         try {
           aiQuestion = await LocalAiService.generateSingleQuestion(
             lessonContent,
             avoidQuestions: usedQuestionTexts,
+            cancelToken: _cancelToken,
           );
+        } on AiCancelledException {
+          return; // Student left the quiz.
         } catch (_) {
+          // Model missing or failed to load: no point retrying for the
+          // remaining slots.
           aiQuestion = null;
+          useAi = false;
         }
       }
 
@@ -240,7 +261,10 @@ class _QuizScreenState extends State<QuizScreen> {
             children: [
               CircularProgressIndicator(),
               SizedBox(height: 16),
-              Text('Generating quiz questions...'),
+              AiBusyText(
+                'Generating quiz questions...',
+                textAlign: TextAlign.center,
+              ),
             ],
           ),
         ),

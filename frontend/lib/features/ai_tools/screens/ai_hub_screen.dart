@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../../services/local_ai_service.dart';
 import '../../lesson/models/lesson.dart';
 import '../../lesson/providers/lesson_provider.dart';
+import '../widgets/ai_status_banner.dart';
 
 class AiHubScreen extends StatefulWidget {
   final String? lessonId;
@@ -28,10 +29,13 @@ class _AiHubScreenState extends State<AiHubScreen> {
 
   double? _responseTime;
 
+  final AiCancelToken _cancelToken = AiCancelToken();
+
   @override
   void initState() {
     super.initState();
     _selectedLessonId = widget.lessonId;
+    LocalAiService.refreshStatus();
   }
 
   @override
@@ -48,6 +52,7 @@ class _AiHubScreenState extends State<AiHubScreen> {
 
   @override
   void dispose() {
+    _cancelToken.cancel();
     _topicController.dispose();
     super.dispose();
   }
@@ -151,7 +156,10 @@ $lessonText
 ''';
       }
 
-      final result = await LocalAiService.summarizeLesson(lessonText);
+      final result = await LocalAiService.summarizeLesson(
+        lessonText,
+        cancelToken: _cancelToken,
+      );
 
       stopwatch.stop();
 
@@ -171,7 +179,7 @@ $lessonText
       }
 
       setState(() {
-        _summaryError = error.toString();
+        _summaryError = friendlyAiError(error);
         _responseTime = stopwatch.elapsedMilliseconds / 1000;
       });
     } finally {
@@ -196,6 +204,11 @@ $lessonText
         title: const Text('AI Hub'),
         actions: [
           IconButton(
+            icon: const Icon(Icons.memory),
+            onPressed: () => context.push('/ai-setup'),
+            tooltip: 'AI model setup',
+          ),
+          IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: _loadingSummary ? null : _refresh,
             tooltip: 'Refresh lessons',
@@ -208,6 +221,7 @@ $lessonText
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(20),
           children: [
+            const AiStatusBanner(),
             Text(
               'Select Lesson',
               style: Theme.of(
@@ -427,7 +441,7 @@ class _GeneratingSummary extends StatelessWidget {
           children: [
             const CircularProgressIndicator(),
             const SizedBox(height: 12),
-            Text(
+            AiBusyText(
               lesson == null
                   ? 'Generating summary...'
                   : 'Summarizing ${lesson!.title}...',

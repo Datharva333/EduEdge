@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../services/local_ai_service.dart';
 import '../../../services/mock_service.dart';
+import '../widgets/ai_status_banner.dart';
 
 class ChatMessage {
   final String text;
@@ -32,10 +33,12 @@ class _ChatScreenState extends State<ChatScreen> {
   final ScrollController _scroll = ScrollController();
   bool _loading = false;
   String _style = 'socratic';
+  final AiCancelToken _cancelToken = AiCancelToken();
 
   @override
   void initState() {
     super.initState();
+    LocalAiService.refreshStatus();
     _addWelcome();
   }
 
@@ -93,6 +96,7 @@ class _ChatScreenState extends State<ChatScreen> {
         lessonText: lessonContent,
         question: text,
         style: _style,
+        cancelToken: _cancelToken,
       );
 
       if (!mounted) {
@@ -123,7 +127,7 @@ class _ChatScreenState extends State<ChatScreen> {
       setState(() {
         _messages.add(
           ChatMessage(
-            text: 'Could not answer locally: $error',
+            text: 'Could not answer: ${friendlyAiError(error)}',
             isUser: false,
             time: DateTime.now(),
           ),
@@ -150,6 +154,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   void dispose() {
+    _cancelToken.cancel();
     _ctrl.dispose();
     _scroll.dispose();
     super.dispose();
@@ -213,6 +218,10 @@ class _ChatScreenState extends State<ChatScreen> {
       ),
       body: Column(
         children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: AiStatusBanner(),
+          ),
           Expanded(
             child: ListView.builder(
               controller: _scroll,
@@ -390,9 +399,11 @@ class _ThinkingBubble extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            const Text(
-              'Thinking...',
-              style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
+            const Flexible(
+              child: AiBusyText(
+                'Thinking...',
+                style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
+              ),
             ),
           ],
         ),

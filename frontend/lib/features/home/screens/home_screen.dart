@@ -144,13 +144,21 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: _ActionTile(
-                icon: provider.backendOnline
-                    ? Icons.cloud_done_outlined
-                    : Icons.cloud_off_outlined,
-                label: provider.backendOnline ? 'Connected' : 'Offline',
-                color: provider.backendOnline ? Colors.teal : Colors.orange,
-                onTap: _refresh,
+              child: ValueListenableBuilder<AiModelStatus>(
+                valueListenable: LocalAiService.status,
+                builder: (context, status, _) {
+                  final ok =
+                      status == AiModelStatus.installed ||
+                      status == AiModelStatus.loading ||
+                      status == AiModelStatus.ready;
+
+                  return _ActionTile(
+                    icon: ok ? Icons.memory : Icons.warning_amber_rounded,
+                    label: ok ? 'AI ready' : 'Set up AI',
+                    color: ok ? Colors.teal : Colors.orange,
+                    onTap: () => context.push('/ai-setup'),
+                  );
+                },
               ),
             ),
           ],

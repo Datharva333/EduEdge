@@ -69,6 +69,7 @@ import '../../features/auth/screens/login_screen.dart';
 import '../../features/home/screens/home_screen.dart';
 import '../../features/lesson/screens/lesson_screen.dart';
 import '../../features/ai_tools/screens/ai_hub_screen.dart';
+import '../../features/ai_tools/screens/ai_setup_screen.dart';
 import '../../features/ai_tools/screens/quiz_screen.dart';
 import '../../features/ai_tools/screens/mindmap_screen.dart';
 import '../../features/ai_tools/screens/flashcard_screen.dart';
@@ -111,6 +112,7 @@ class AppRouter {
           builder: (_, state) =>
               LessonScreen(lessonId: state.pathParameters['id'] ?? '1'),
         ),
+        GoRoute(path: '/ai-setup', builder: (_, _) => const AiSetupScreen()),
         GoRoute(path: '/ai', builder: (_, _) => const AiHubScreen()),
         GoRoute(
           path: '/ai/:lessonId',

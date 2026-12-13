@@ -349,6 +349,7 @@ class LocalAiService {
     String question, {
     int maxTokens = 100,
     AiCancelToken? cancelToken,
+    void Function(String partialAnswer)? onPartial,
   }) {
     return _runExclusive(() async {
       _throwIfCancelled(cancelToken);
@@ -418,6 +419,17 @@ $question
         await for (final token in tokens) {
           if (cancelToken?.isCancelled != true) {
             buffer.write(token);
+
+            // Lets the UI show the answer word by word. The same cleanup
+            // as the final answer is applied, so text doesn't jump when
+            // generation finishes.
+            if (onPartial != null) {
+              final partial = _cleanGeneratedAnswer(buffer.toString());
+
+              if (partial.isNotEmpty) {
+                onPartial(partial);
+              }
+            }
           }
         }
       } finally {
@@ -546,23 +558,154 @@ $content
     return generateComplete(prompt, maxTokens: 90, cancelToken: cancelToken);
   }
 
+  static const Set<String> _stopWords = {
+    'the', 'and', 'are', 'was', 'were', 'for', 'with', 'that', 'this',
+    'what', 'which', 'who', 'whom', 'how', 'why', 'when', 'where', 'does',
+    'did', 'has', 'have', 'had', 'its', 'can', 'could', 'will', 'would',
+    'should', 'from', 'into', 'about', 'than', 'then', 'there', 'their',
+    'them', 'they', 'these', 'those', 'such', 'also', 'only', 'very',
+    'some', 'any', 'all', 'not', 'but', 'you', 'your', 'our', 'his', 'her',
+    'explain', 'tell', 'give', 'define', 'describe', 'meant', 'mean',
+    'means', 'example', 'examples', 'simple', 'simply', 'please', 'points',
+    'point', 'important', 'concept', 'lesson', 'chapter', 'between',
+    'difference',
+  };
+
+  static List<String> _keywords(String text) {
+    return RegExp(r'[a-z0-9²³]+')
+        .allMatches(text.toLowerCase())
+        .map((m) => m.group(0)!)
+        .where((w) => w.length >= 3 && !_stopWords.contains(w))
+        .toList();
+  }
+
+  /// True for "root"/"roots", "discriminant"/"discriminants" and so on,
+  /// without needing a real stemmer.
+  static bool _wordsMatch(String a, String b) {
+    if (a == b) return true;
+    if (a.length < 4 || b.length < 4) return false;
+    return a.startsWith(b) || b.startsWith(a);
+  }
+
+  /// Picks the parts of a lesson that are most relevant to [question], so
+  /// the model reads the right section of a long chapter instead of just
+  /// its beginning. Lessons that already fit in [maxChars] are returned
+  /// whole.
+  ///
+  /// Works by splitting the lesson into small groups of sentences and
+  /// scoring each group by how many (rare) question words it contains. If
+  /// nothing matches -- e.g. the question is in Hindi or Marathi and the
+  /// lesson is in English -- it falls back to the start of the lesson.
+  static String selectRelevantText(
+    String lessonText,
+    String question, {
+    int maxChars = 1000,
+  }) {
+    final content = lessonText.trim();
+
+    if (content.length <= maxChars) {
+      return content;
+    }
+
+    // Paragraphs if the lesson has them, otherwise sentences.
+    final sentences = content
+        .split(RegExp(r'\n\s*\n|(?<=[.!?।])\s+'))
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+
+    // Group sentences into chunks of roughly 250 characters so each chunk
+    // carries a complete idea.
+    final chunks = <String>[];
+    final current = StringBuffer();
+
+    for (final sentence in sentences) {
+      if (current.isNotEmpty && current.length + sentence.length > 250) {
+        chunks.add(current.toString());
+        current.clear();
+      }
+
+      if (current.isNotEmpty) current.write(' ');
+      current.write(sentence);
+    }
+
+    if (current.isNotEmpty) chunks.add(current.toString());
+
+    final questionWords = _keywords(question).toSet();
+    final chunkWords = chunks.map(_keywords).toList();
+
+    // Words that appear in fewer chunks are more informative.
+    final scores = List<double>.filled(chunks.length, 0);
+
+    for (final qWord in questionWords) {
+      final hits = <int>[];
+
+      for (var i = 0; i < chunks.length; i++) {
+        if (chunkWords[i].any((w) => _wordsMatch(w, qWord))) {
+          hits.add(i);
+        }
+      }
+
+      if (hits.isEmpty) continue;
+
+      final weight = 1 + (chunks.length / hits.length);
+
+      for (final i in hits) {
+        scores[i] += weight;
+      }
+    }
+
+    final bestFirst = List<int>.generate(chunks.length, (i) => i)
+      ..sort((a, b) {
+        final byScore = scores[b].compareTo(scores[a]);
+        return byScore != 0 ? byScore : a.compareTo(b);
+      });
+
+    final chosen = <int>{};
+    var used = 0;
+
+    void tryAdd(int i) {
+      if (chosen.contains(i)) return;
+      final cost = chunks[i].length + 1;
+      if (used + cost > maxChars) return;
+      chosen.add(i);
+      used += cost;
+    }
+
+    if (scores.every((s) => s == 0)) {
+      // No overlap at all: same behaviour as before, start of the lesson.
+      for (var i = 0; i < chunks.length; i++) {
+        tryAdd(i);
+      }
+    } else {
+      for (final i in bestFirst) {
+        if (scores[i] > 0) tryAdd(i);
+      }
+
+      // The opening usually defines the topic; include it if there's room.
+      tryAdd(0);
+    }
+
+    if (chosen.isEmpty) {
+      // A single chunk longer than the budget: cut it at a word boundary.
+      final cut = chunks[bestFirst.first].substring(0, maxChars);
+      final lastSpace = cut.lastIndexOf(' ');
+      return lastSpace > maxChars ~/ 2 ? cut.substring(0, lastSpace) : cut;
+    }
+
+    // Keep the original lesson order so the text reads naturally.
+    final ordered = chosen.toList()..sort();
+    return ordered.map((i) => chunks[i]).join('\n');
+  }
+
   static Future<String> answerQuestion({
     required String lessonText,
     required String question,
     String style = 'concise',
     AiCancelToken? cancelToken,
+    void Function(String partialAnswer)? onPartial,
   }) async {
-    var content = lessonText.trim();
-
-    if (content.length > 1500) {
-      content = content.substring(0, 1500);
-
-      final lastSpace = content.lastIndexOf(' ');
-
-      if (lastSpace > 1100) {
-        content = content.substring(0, lastSpace);
-      }
-    }
+    final content = selectRelevantText(lessonText, question);
 
     String styleInstruction;
 
@@ -609,6 +752,7 @@ $question
       prompt,
       maxTokens: 120,
       cancelToken: cancelToken,
+      onPartial: onPartial,
     );
   }
 

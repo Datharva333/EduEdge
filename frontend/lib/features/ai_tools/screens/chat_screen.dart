@@ -35,6 +35,9 @@ class _ChatScreenState extends State<ChatScreen> {
   String _style = 'socratic';
   final AiCancelToken _cancelToken = AiCancelToken();
 
+  /// The answer so far while the AI is still writing it.
+  String? _streamingText;
+
   @override
   void initState() {
     super.initState();
@@ -97,6 +100,11 @@ class _ChatScreenState extends State<ChatScreen> {
         question: text,
         style: _style,
         cancelToken: _cancelToken,
+        onPartial: (partial) {
+          if (!mounted) return;
+          setState(() => _streamingText = partial);
+          _scrollToBottom(animate: false);
+        },
       );
 
       if (!mounted) {
@@ -104,6 +112,7 @@ class _ChatScreenState extends State<ChatScreen> {
       }
 
       setState(() {
+        _streamingText = null;
         _messages.add(
           ChatMessage(
             text: reply,
@@ -125,6 +134,7 @@ class _ChatScreenState extends State<ChatScreen> {
       }
 
       setState(() {
+        _streamingText = null;
         _messages.add(
           ChatMessage(
             text: 'Could not answer: ${friendlyAiError(error)}',
@@ -140,15 +150,22 @@ class _ChatScreenState extends State<ChatScreen> {
     _scrollToBottom();
   }
 
-  void _scrollToBottom() {
+  void _scrollToBottom({bool animate = true}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scroll.hasClients) {
-        _scroll.animateTo(
-          _scroll.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOut,
-        );
+      if (!_scroll.hasClients) return;
+
+      if (!animate) {
+        // Used while an answer streams in: many small jumps look smoother
+        // than overlapping animations.
+        _scroll.jumpTo(_scroll.position.maxScrollExtent);
+        return;
       }
+
+      _scroll.animateTo(
+        _scroll.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
     });
   }
 
@@ -229,7 +246,20 @@ class _ChatScreenState extends State<ChatScreen> {
               itemCount: _messages.length + (_loading ? 1 : 0),
               itemBuilder: (context, i) {
                 if (i == _messages.length) {
-                  return _ThinkingBubble();
+                  final partial = _streamingText;
+
+                  if (partial == null) {
+                    return _ThinkingBubble();
+                  }
+
+                  return _MessageItem(
+                    message: ChatMessage(
+                      text: partial,
+                      isUser: false,
+                      time: DateTime.now(),
+                    ),
+                    onSuggestionTap: _send,
+                  );
                 }
                 final msg = _messages[i];
                 return _MessageItem(message: msg, onSuggestionTap: _send);

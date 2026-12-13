@@ -10,6 +10,21 @@ The project originally used a Flutter frontend with a FastAPI/backend-based AI a
 
 ---
 
+## Install (v0.0.1)
+
+Download `EduEdge-v0.0.1-arm64.apk` from the [Releases page](https://github.com/Datharva333/EduEdge/releases).
+
+**Requirements:** Android 8.0 or newer, a 64-bit phone (`arm64-v8a`), about 1 GB of free storage, 3 GB+ RAM recommended. 32-bit phones cannot install this build.
+
+1. Install the APK (allow "install unknown apps" for your file manager or browser when asked).
+2. Open EduEdge, pick your class (name is optional).
+3. Get the AI model file `Qwen3.5-0.8B-Q4_K_M.gguf` (~500 MB) onto the phone: from a teacher or friend over Quick Share / Nearby Share, a USB cable, or an SD card.
+4. Tap **Set up AI** on the Home screen and choose the file. EduEdge keeps its own copy, so you can delete the original afterwards.
+
+Lessons, quizzes and progress work without the model; only the AI features need it.
+
+---
+
 ## Current Project Status
 
 The hardest part of the standalone MVP — **running an actual LLM directly on Android** — is already working.
@@ -17,28 +32,35 @@ The hardest part of the standalone MVP — **running an actual LLM directly on A
 ### Functional
 
 - Local lesson access
-- On-device GGUF model loading
+- On-device GGUF model loading (free-memory check before load, thread count from CPU cores up to 4, 64-bit ARM only)
+- Model unloaded after 2 minutes in the background to give RAM back to the phone
+- In-app AI model setup screen (`/ai-setup`) with a step-by-step guide, import progress, GGUF header validation and an out-of-storage message
 - Offline AI lesson summarization
-- Offline lesson-scoped Ask AI
-- Multilingual AI responses
-- Quiz UI and scoring system
-- Local AI quiz generation pipeline
-- Quiz parser and local fallback questions
-- Android model import through file picker
-- Model context reset between independent generations
-- Student-facing AI functionality without laptop-side inference
+- Offline lesson-scoped Ask AI, **streamed word by word**, grounded in the most relevant lesson passages
+- Follow-up questions ("explain more", "say that in Hindi") use the previous question and answer
+- Multilingual answers: the AI answers in the language the student asks in (English, Hindi, Marathi tested)
+- One-question-at-a-time AI quiz generation, each question from a different part of the lesson, with validation, duplicate rejection and curated fallback questions
+- Offline local onboarding (class required, name optional), no backend
+- Persistent progress: completion, last and best quiz score, last opened lesson; best score shown on lesson cards and the lesson page
+- Progress screen
+- Six themes (Light, Dark, Solarized Light/Dark, Catppuccin Latte/Mocha) plus Follow phone
+- Serialized AI requests (single model, one generation at a time) with per-screen cancellation
+- Runtime network dependencies removed (`dio`, `sqflite`, `google_fonts` dropped; old backend API client deleted)
+
+### Known Limitations (v0.0.1)
+
+- AI answers take roughly 20–40 seconds on budget phones.
+- The 0.8B model can still produce a well-formatted quiz question with a wrong or ambiguous answer key.
+- To get an answer in Hindi or Marathi, ask the question in that language. Forcing an answer language for an English question was not reliable with this model, so that option was removed.
+- The APK is signed with the Flutter debug key; a future release signed with a real key will require uninstalling this one.
+- Lesson content is English only.
 
 ### Still To Be Completed
 
-- Local progress persistence
-- Fully offline/local login or onboarding
-- Improved AI quiz generation reliability
-- Stronger validation of AI-generated quiz answer keys
-- Removal/audit of any remaining runtime internet dependencies
-- Final airplane-mode end-to-end testing
+- Final airplane-mode end-to-end testing on a physical device
 - UI/UX cleanup and polish
 - Additional lesson content
-- Optional future tools such as flashcards and mind maps
+- Optional future tools such as flashcards and mind maps (screens exist, not part of the MVP flow)
 
 ---
 
@@ -51,7 +73,7 @@ Flutter Android Application
         |
         +---- Local Lesson Content
         |
-        +---- Local Progress Storage
+        +---- LocalStorageService (SharedPreferences: profile, progress)
         |
         +---- LocalAiService
                     |
@@ -76,7 +98,9 @@ These components may remain useful for development, future connected features, a
 - Dart
 - Provider
 - GoRouter
-- Android
+- SharedPreferences (profile + progress)
+- file_picker, path_provider
+- Android (arm64-v8a only)
 
 ## On-Device AI
 
@@ -84,7 +108,7 @@ These components may remain useful for development, future connected features, a
 - GGUF model format
 - Qwen3.5
 - CPU inference
-- Local prompt grounding using lesson content
+- Local prompt grounding: keyword-scored retrieval of relevant lesson passages
 
 ## Existing Backend / Reference Architecture
 
@@ -114,10 +138,14 @@ Approximate size:
 Current inference configuration:
 
 ```text
-Threads: 4
+Threads: 4 on phones with 6+ cores, otherwise cores - 1
 Context size: 1024
 GPU layers: 0
 ```
+
+Before loading, the service reads `MemAvailable` and refuses to load if the phone lacks room for the model plus ~250 MB, surfacing a friendly low-memory error instead of crashing.
+
+The APK is filtered to `arm64-v8a` because `llama_flutter_android` ships only 64-bit ARM native libraries; `proguard-rules.pro` keeps the Kotlin lambdas and plugin classes its JNI code calls by name, which release (R8) builds would otherwise rename and crash on model load.
 
 Android minimum SDK:
 
@@ -141,7 +169,7 @@ The model choice has already been benchmarked against other Qwen variants and sh
 
 The GGUF model is intentionally **not stored in Git**.
 
-EduEdge includes a model import workflow using the Android file picker.
+EduEdge includes an in-app **AI Setup screen** (`ai_setup_screen.dart`, route `/ai-setup`). Screens listen to `LocalAiService.status` (`unknown`, `missing`, `installed`, `loading`, `ready`, `error`) and send the student there when no model is installed. The student picks a `.gguf` file with the Android file picker; the file header is checked for the `GGUF` magic bytes before it is accepted.
 
 The selected model is copied into the application's private storage, typically under a path similar to:
 
@@ -183,12 +211,14 @@ The service currently handles:
 - importing GGUF files
 - checking model availability
 - loading the model
-- local inference
+- local inference, serialized through a single queue (the plugin throws "Already generating" otherwise)
+- cancellation tokens so a screen can stop its own generations on dispose
+- streaming output
 - context clearing
 - output cleanup
 - lesson summarization
-- lesson-grounded Q&A
-- quiz generation
+- lesson-grounded Q&A with relevant-passage selection
+- single-question quiz generation
 - quiz parsing
 - model shutdown and disposal
 
@@ -271,7 +301,11 @@ Qwen3.5
 Local answer
 ```
 
-The model is grounded using the current lesson text.
+The model is grounded using the current lesson text. For long lessons, the lesson is split into small sentence groups and scored by how many (rare) question words each contains; only the best passages are sent, so the model reads the right section instead of just the chapter start. If nothing matches (e.g. a Hindi question against English text), it falls back to the start of the lesson.
+
+Answers stream into the chat screen as they are generated. The previous question and a shortened copy of its answer are included in the prompt, so follow-up questions work; the prompt also tells the model never to repeat its own rules.
+
+The model answers in the language of the question. A menu to force the answer language was tried and removed: the 0.8B model did not follow it reliably when the question and lesson were in English, so the chat now tells students to ask in the language they want.
 
 A useful capability discovered during testing is **multilingual interaction**.
 
@@ -300,39 +334,22 @@ It supports:
 - retry/new quiz
 - offline fallback questions
 
-The current AI quiz pipeline is:
+The AI quiz pipeline generates **one question at a time**:
 
 ```text
-Lesson
-   ↓
-LocalAiService.generateQuiz()
-   ↓
-Qwen3.5
-   ↓
-Structured text response
-   ↓
-Dart parser
-   ↓
-Quiz questions
+Generate Question N
+        ↓
+Parse + Validate
+        ↓
+Valid?  yes → keep
+        no  → replace with curated local fallback
+        ↓
+Repeat until the quiz is full
 ```
 
-The parser validates the basic output format.
+Each slot is given a different third of the lesson, because the model returns the same question for the same prompt and ignores "do not repeat" instructions. A question that shares most of its words with an earlier one is also replaced with a curated fallback.
 
----
-
-## Current Quiz Limitation
-
-The 0.8B model is not consistently reliable when asked to generate several complete MCQs in a single generation.
-
-Observed problems have included:
-
-- generating only one question instead of three
-- incomplete structured output
-- copying prompt placeholders
-- academically weak generated questions
-- potentially incorrect answer keys
-
-The application therefore retains curated offline fallback questions.
+Generating three MCQs in a single call proved unreliable on the 0.8B model (one question instead of three, copied placeholders, weak or wrong answer keys), so that approach was replaced.
 
 A generated question must never be trusted merely because its text format parses correctly.
 
@@ -342,97 +359,44 @@ For an educational application:
 
 ---
 
-## Recommended Future Quiz Architecture
+# Progress Persistence
 
-A more reliable approach is to generate questions individually:
+Implemented in `frontend/lib/services/local_storage_service.dart` on top of `SharedPreferences`. It stores:
 
 ```text
-Generate Question 1
-        ↓
-Parse + Validate
-        ↓
-Generate Question 2
-        ↓
-Parse + Validate
-        ↓
-Generate Question 3
-        ↓
-Parse + Validate
-        ↓
-Combine Results
+student profile (name, class)
+theme choice
+last opened lesson
+per-lesson: completed, last quiz score, best quiz score, quiz total
 ```
 
-If a generated question fails validation, replace only that question with a curated local fallback.
-
-For the MVP, using entirely curated offline questions is also acceptable if required for reliability.
+Data survives application restarts. The Progress screen reads it in one call via `getAllProgress()`.
 
 ---
 
-# Progress Persistence
+# Themes
 
-Local progress persistence is one of the highest-priority unfinished tasks.
+Themes live in `frontend/lib/core/theme/app_theme.dart`. Each theme is one `AppColors` set (background, surface, borders, three text colors, accent); `AppTheme.build()` turns it into a full Flutter theme. Screens read colors with `AppColors.of(context)` instead of fixed colors, so every screen works in light and dark themes. The choice is saved by `ThemeController` and picked from the palette icon on Home.
 
-The final standalone app should save information such as:
-
-```text
-lesson completed
-quiz score
-best quiz score
-last opened lesson
-basic student progress
-```
-
-The data must survive application restarts.
-
-For the MVP, a simple implementation using `SharedPreferences` is acceptable.
-
-A heavier database or cloud synchronization system is not required yet.
+Solarized (Ethan Schoonover) and Catppuccin colors are used under their MIT licences.
 
 ---
 
 # Authentication / Offline Entry
 
-The final application must not require a backend authentication server simply to access learning features.
-
-The team should implement a local/offline-friendly entry system.
-
-Possible MVP approaches include:
-
-```text
-Local student profile
-Offline onboarding
-Skip login
-Local username/profile
-```
-
-The requirement is:
-
-```text
-Fresh install
-→ no internet
-→ no backend
-→ student can still enter EduEdge
-```
-
-Complex cloud authentication is outside the current MVP scope.
+Login is fully local: the student picks a class and may enter a name (it defaults to "Student"), stored on-device by `auth_provider.dart`. No backend, network or account is involved, so a fresh install with no internet can still enter EduEdge.
 
 ---
 
 # Runtime Internet Dependency Audit
 
-The Flutter application should be tested carefully for hidden runtime network dependencies.
+The runtime network dependencies have been removed:
 
-One previously observed issue involved `google_fonts` attempting to fetch fonts at runtime when offline.
+- `google_fonts` (runtime font fetching) — removed from `pubspec.yaml`
+- `dio` and the backend API client/constants — removed
+- `sqflite` — removed (progress uses `SharedPreferences`)
 
-The team should verify whether this dependency still exists.
-
-If necessary:
-
-- use system fonts
-- use bundled offline-safe assets
-- remove runtime font fetching
-
-Core screens must not depend on remote fonts, remote images, analytics services, backend APIs, or other network resources.
+Keep it that way: core screens must not depend on remote fonts, remote images, analytics services, backend APIs, or other network resources. Re-verify with the airplane-mode test below after adding any dependency.
 
 ---
 
@@ -453,6 +417,21 @@ If dependencies are already cached and the development PC is offline:
 ```powershell
 flutter pub get --offline
 ```
+
+Test AI changes with a release build: release builds shrink and rename code (R8), which once broke the AI plugin while debug builds worked.
+
+```powershell
+flutter run --release
+```
+
+## Building a release APK
+
+```powershell
+cd frontend
+flutter build apk --release
+```
+
+The output is `frontend/build/app/outputs/flutter-apk/app-release.apk` (about 23 MB, `arm64-v8a` only). Bump `version:` in `pubspec.yaml` before each release. Releases are currently signed with the debug key; set up a real signing key before distributing updates widely.
 
 ---
 
@@ -506,11 +485,8 @@ When this flow works reliably, the standalone MVP can be considered complete.
 
 ## P0 — Complete Before MVP Handoff
 
-1. Local progress persistence
-2. Offline/local authentication or app entry
-3. Safe and reliable quiz behavior
-4. Runtime internet dependency cleanup
-5. Full airplane-mode regression test
+1. Full airplane-mode regression test on a physical device
+2. Re-confirm no hidden network use after dependency changes
 
 ## P1 — Product Quality
 
@@ -519,7 +495,6 @@ When this flow works reliably, the standalone MVP can be considered complete.
 3. Navigation cleanup
 4. UI consistency
 5. Typography/spacing cleanup
-6. Offline model-missing experience
 
 ## P2 — Future Development
 
